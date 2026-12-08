@@ -1,0 +1,229 @@
+---
+title: Your Life in Data
+author: Yao Yao
+format: revealjs
+---
+
+<!--
+How this Deck is Organized
+
+Each part of the project starts with a title slide (a line beginning with
+a single #). Each lettered subpart gets two slides (lines beginning with ##):
+
+1. A results slide, titled with the subpart's letter and title, e.g.
+   "## B. Import". It shows your results only, as an explanatory display:
+   a plot, a table, or a few sentences. Its code cell has `echo: false`,
+   so the code runs but isn't shown. Show what the subpart's "On your
+   slide" line asks for; be ready to answer its numbered questions out loud.
+
+2. A code slide, titled the same with ": Code" added, e.g.
+   "## B. Import: Code". Its chunk has no code of its own. `ref.label`
+   points it at the results slide's code cell (by that cell's `label`), so it
+   shows that code without running it a second time. Leave these cell options
+   as they are.
+
+Subparts with no code (Part 1 A and F, Part 2 F) have a results slide only.
+
+Code slides are marked {.scrollable} so long code still fits. For data frame output, send the data frame through the `gt()` function in the `gt` package to make it display professionally. These slides are very customizable. To really polish them up, read the documentation: https://quarto.org/docs/presentations/revealjs/.
+-->
+
+```{r}
+#| label: setup
+#| include: false
+library(tidyverse)
+library(jsonlite)
+library(gt)
+library(lubridate)
+```
+
+# Part 2: Your App, Your Data
+
+## A. Take Inventory
+
+```{r}
+#| label: p2-a
+#| echo: false
+all_files <- list.files("data/Insta data", recursive = TRUE)
+
+json_count <- sum(str_detect(all_files, "\\.json$"))
+csv_count <- sum(str_detect(all_files, "\\.csv$"))
+other_count <- length(all_files) - json_count - csv_count
+
+tibble(format = c("JSON", "CSV", "Other"),
+       n = c(json_count, csv_count, other_count)) |> gt()
+
+events <- fromJSON("data/Insta data/your_instagram_activity/likes/liked_posts.json")
+head(select(events, timestamp)) |> gt()
+```
+
+## A. Take Inventory: Code {.scrollable}
+
+```{r}
+#| ref.label: p2-a
+#| eval: false
+#| echo: true
+```
+
+## B. When Did It Happen?
+
+```{r}
+#| label: p2-b
+#| echo: false
+events <- mutate(events, time = as_datetime(timestamp))
+events <- mutate(events, time = with_tz(time, "America/Los_Angeles"))
+
+start <- min(events$time)
+end <- max(events$time)
+span <- end - start
+
+events |>
+  count(day = wday(time, label = TRUE), hour = hour(time)) |>
+  ggplot(aes(x = hour, y = day, fill = n)) +
+  geom_tile() + labs(title = "When I Like Posts on Instagram",
+       subtitle = paste("From", format(start, "%b %d, %Y"),
+                        "to", format(end, "%b %d, %Y"),
+                        "(", round(as.numeric(span)), "days )"),
+       x = "Hour of Day (Pacific Time)",
+       y = "Day of Week",
+       fill = "Likes")
+```
+
+## B. When Did It Happen?: Code {.scrollable}
+
+```{r}
+#| ref.label: p2-b
+#| eval: false
+#| echo: true
+```
+
+## C. What Did You Do?
+
+```{r}
+#| label: p2-c
+#| echo: false
+details <- unnest(events, label_values, keep_empty = TRUE)
+
+owner_names <- filter(details, title == "Owner")
+owner_names <- select(owner_names, time, dict)
+owner_names <- unnest(owner_names, dict)
+owner_names <- select(owner_names, time, dict)
+owner_names <- unnest(owner_names, dict)
+owner_names <- filter(owner_names, label == "Name")
+
+owner_names <- mutate(owner_names,
+                      name_clean = if_else(str_detect(value, "^lunes"), "lunes", value))
+owner_names <- mutate(owner_names,
+                      name_clean = if_else(str_detect(name_clean, "^ð"), "(name in special font)", name_clean))
+top10 <- owner_names |>
+  filter(name_clean != "") |>
+  count(name_clean, sort = TRUE) |>
+  slice(1:10)
+
+ggplot(top10, aes(x = n, y = fct_reorder(name_clean, n))) +
+  geom_col() +
+  labs(title = "Whose Posts I Like Most on Instagram",
+       x = "Number of Likes",
+       y = "Account Display Name")+ theme_minimal()
+
+```
+
+## C. What Did You Do?: Code {.scrollable}
+
+```{r}
+#| ref.label: p2-c
+#| eval: false
+#| echo: true
+```
+
+## D. Was I in Class?
+
+```{r}
+#| label: p2-d
+#| echo: false
+schedule <- tibble(
+  day    = c("Mon", "Wed", "Fri",
+             "Mon", "Wed", "Fri",
+             "Mon", "Wed",
+             "Wed"),
+  course = c("Stat 133", "Stat 133", "Stat 133",
+             "Data C8", "Data C8", "Data C8",
+             "CDSS 94", "CDSS 94",
+             "Econ 101A"),
+  start  = c(8.5, 8.5, 8.5,
+             10, 10, 10,
+             11, 11,
+             17),
+  end    = c(9.5, 9.5, 9.5,
+             11, 11, 11,
+             12.5, 12.5,
+             20)
+)
+
+events <-  mutate(events, day = wday(time, label = TRUE))
+events <- mutate(events, clock = hour(time) + minute(time) / 60)
+events <- mutate(events, event_id = row_number())
+
+events_class <- left_join(events, schedule, by = join_by(day))
+
+in_class <- filter(
+   events_class,
+   clock >= start,
+   clock <= end,
+   time >= ymd("2026-08-26", tz = "America/Los_Angeles"))
+count(in_class, course, sort = TRUE) |> gt()
+```
+
+## D. Was I in Class?: Code {.scrollable}
+
+```{r}
+#| ref.label: p2-d
+#| eval: false
+#| echo: true
+```
+
+## E. Your Question
+
+**When am I most active on Instagram, and which month was I most nocturnal?**
+
+```{r}
+#| label: p2-e
+#| echo: false
+events <- mutate(events, period = case_when(
+  hour(time) >= 5 & hour(time) < 12 ~ "morning",
+  hour(time) >= 12 & hour(time) < 17 ~ "afternoon",
+  hour(time) >= 17 & hour(time) < 22 ~ "evening",
+  hour(time) >= 22 | hour(time) < 5 ~ "night"
+))
+events <- mutate(events, period = factor(period,
+                 levels = c("morning", "afternoon", "evening", "night")))
+events <- mutate(events,
+                 month_start = make_datetime(year = year(time), month = month(time), day = 1))
+
+count(events, month_start, period) |>
+  ggplot(aes(x = month_start, y = n, fill = period)) +
+  geom_col() +
+  labs(title = "When I Like Posts on Instagram by Month",
+       x = "Month",
+       y = "Number of Likes",
+       fill = "Time of Day") +
+  theme_minimal()
+```
+
+## E. Your Question: Code {.scrollable}
+
+```{r}
+#| ref.label: p2-e
+#| eval: false
+#| echo: true
+```
+
+## F. What Do They Know?
+
+- **Schedule:** active in the morning and 7–10 p.m.; asleep 1–5 a.m.
+- **Habits:** stays up later in summer; never likes posts during Stat 133
+- **Location:** Pacific time zone; liked "Rentals near UC Berkeley"
+- **Interests:** which friends I like most; several college accounts
+
+**Easiest to get wrong:** guessing my plans from accounts I liked
+(a German university)  each was liked only once or twice,
+and the data shows *what* I did, not *why*.
