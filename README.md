@@ -19,4 +19,4 @@ My personal Instagram data export (nested JSON of liked posts and other activity
 ## Methods
 R: `jsonlite` to parse nested JSON, `tidyverse` + `lubridate` for time-zone handling and time-of-day binning, `gt` for tables. The report is a Quarto reveal.js slide deck.
 
-📊 **[View the slides](https://YOUR_GITHUB_USERNAME.github.io/stat133-life-in-data/project.html)** · Source: [`project.qmd`](project.qmd)
+📊 **[View the slides](https://Jade-yao.github.io/stat133-life-in-data/project.html)** · Source: [`project.qmd`](project.qmd)
